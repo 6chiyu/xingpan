@@ -10,3 +10,7 @@ build/
 .env
 .env.*
 .external/
+logs/
+frontend/tsconfig.tsbuildinfo
+backend/data/saved_reports.json
+hip_main.dat
