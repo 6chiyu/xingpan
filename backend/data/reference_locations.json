@@ -1,0 +1,62 @@
+[
+  {
+    "location_id": "new_delhi_in",
+    "name": "New Delhi",
+    "country": "India",
+    "latitude": 28.6139,
+    "longitude": 77.209,
+    "timezone_id": "Asia/Kolkata",
+    "source_id": "geonames",
+    "aliases": ["Delhi", "NCT of Delhi"]
+  },
+  {
+    "location_id": "mumbai_in",
+    "name": "Mumbai",
+    "country": "India",
+    "latitude": 19.076,
+    "longitude": 72.8777,
+    "timezone_id": "Asia/Kolkata",
+    "source_id": "geonames",
+    "aliases": ["Bombay"]
+  },
+  {
+    "location_id": "kolkata_in",
+    "name": "Kolkata",
+    "country": "India",
+    "latitude": 22.5726,
+    "longitude": 88.3639,
+    "timezone_id": "Asia/Kolkata",
+    "source_id": "geonames",
+    "aliases": ["Calcutta"]
+  },
+  {
+    "location_id": "chennai_in",
+    "name": "Chennai",
+    "country": "India",
+    "latitude": 13.0827,
+    "longitude": 80.2707,
+    "timezone_id": "Asia/Kolkata",
+    "source_id": "geonames",
+    "aliases": ["Madras"]
+  },
+  {
+    "location_id": "bengaluru_in",
+    "name": "Bengaluru",
+    "country": "India",
+    "latitude": 12.9716,
+    "longitude": 77.5946,
+    "timezone_id": "Asia/Kolkata",
+    "source_id": "geonames",
+    "aliases": ["Bangalore"]
+  },
+  {
+    "location_id": "shanghai_cn",
+    "name": "Shanghai",
+    "country": "China",
+    "latitude": 31.2304,
+    "longitude": 121.4737,
+    "timezone_id": "Asia/Shanghai",
+    "source_id": "geonames",
+    "aliases": ["Shanghai Municipality"]
+  }
+]
