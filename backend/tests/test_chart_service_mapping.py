@@ -15,16 +15,32 @@ def test_jyotishganit_camel_case_payload_maps_summary_fields(monkeypatch):
                     "number": 2,
                     "sign": "Virgo",
                     "lord": "Mercury",
+                    "lordPlacedSign": "Gemini",
+                    "lordPlacedHouse": 11,
                     "nakshatra": "Hasta",
+                    "nakshatraDeity": "Surya",
                     "occupants": [
                         {
                             "celestialBody": "Rahu",
                             "sign": "Virgo",
                             "house": 2,
                             "nakshatra": "Hasta",
+                            "nakshatraDeity": "Surya",
                             "motion_type": "retrograde",
                             "dignities": {"dignity": "neutral"},
                             "hasLordshipHouses": [],
+                            "aspects": {
+                                "gives": [{"to_house": 10, "aspect_type": "9"}],
+                                "receives": [{"from_planet": "Saturn", "aspect_type": "7"}],
+                            },
+                            "shadbala": {
+                                "Shadbala": {
+                                    "Total": 315.0,
+                                    "Rupas": 5.25,
+                                    "MinRequired": 5.0,
+                                    "MeetsRequirement": "Yes",
+                                }
+                            },
                         }
                     ],
                 },
@@ -68,8 +84,14 @@ def test_jyotishganit_camel_case_payload_maps_summary_fields(monkeypatch):
             }
         },
         "divisionalCharts": {
+            "d2": {"ascendant": {"sign": "Leo", "d1HousePlacement": 1}},
+            "d3": {"ascendant": {"sign": "Sagittarius", "d1HousePlacement": 5}},
             "d9": {"ascendant": {"sign": "Cancer", "d1HousePlacement": 12}},
             "d10": {"ascendant": {"sign": "Scorpio", "d1HousePlacement": 4}},
+        },
+        "ashtakavarga": {
+            "sav": {"Aries": 28, "Taurus": 27},
+            "sunBhav": {"Aries": 5, "Taurus": 4},
         },
     }
 
@@ -95,10 +117,18 @@ def test_jyotishganit_camel_case_payload_maps_summary_fields(monkeypatch):
     assert result["chart"]["moon_sign"] == "Capricorn"
     assert result["chart"]["sun_sign"] == "Gemini"
     assert len(result["chart"]["houses"]) == 2
+    assert result["chart"]["houses"][1]["lord_placed_sign"] == "Gemini"
+    assert result["chart"]["houses"][1]["lord_placed_house"] == 11
+    assert result["chart"]["houses"][1]["nakshatra_deity"] == "Surya"
     assert result["chart"]["houses"][1]["occupants"] == ["Rahu"]
     assert [planet["planet"] for planet in result["chart"]["planets"]] == ["Rahu"]
+    assert result["chart"]["planets"][0]["nakshatra_deity"] == "Surya"
+    assert result["chart"]["planets"][0]["aspects_gives"][0]["house"] == 10
+    assert result["chart"]["planets"][0]["aspects_receives"][0]["planet"] == "Saturn"
+    assert result["chart"]["planets"][0]["shadbala_total"] == 315.0
     assert result["panchanga"]["nakshatra"] == "Dhanishta"
     assert result["panchanga"]["yoga"] == "Priti"
     assert result["dasha"]["current"] == "Jupiter / Venus / Venus"
     assert result["dasha"]["mahadasha"]["name"] == "Jupiter"
-    assert result["chart"]["divisional_charts"][0]["chart_key"] == "d9"
+    assert result["chart"]["divisional_charts"][0]["chart_key"] == "d2"
+    assert result["chart"]["ashtakavarga"]["sav"]["Aries"] == 28

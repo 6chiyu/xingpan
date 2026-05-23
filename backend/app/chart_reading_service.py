@@ -221,7 +221,11 @@ def _build_chart_facts(chart_payload: dict[str, Any], location_name: str) -> str
             lines.append(
                 (
                     f"- 第{_fmt(house.get('house'))}宫: 星座={_fmt(house.get('sign'))}; "
-                    f"宫主={_fmt(house.get('lord'))}; Nakshatra={_fmt(house.get('nakshatra'))}; "
+                    f"宫主={_fmt(house.get('lord'))}; 宫主落点={_fmt(house.get('lord_placed_sign'))}"
+                    f"/第{_fmt(house.get('lord_placed_house'))}宫; "
+                    f"宫头度数={_number(house.get('sign_degrees'))}; "
+                    f"Nakshatra={_fmt(house.get('nakshatra'))}; Pada={_fmt(house.get('pada'))}; "
+                    f"月宿主神={_fmt(house.get('nakshatra_deity'))}; "
                     f"落入行星={occupants_text}; Bhava Bala={_number(house.get('bhava_bala'))}"
                 )
             )
@@ -236,8 +240,10 @@ def _build_chart_facts(chart_payload: dict[str, Any], location_name: str) -> str
                 (
                     f"- {_fmt(planet.get('planet'))}: 第{_fmt(planet.get('house'))}宫, {_fmt(planet.get('sign'))}, "
                     f"度数={_number(planet.get('degrees'))}, Nakshatra={_fmt(planet.get('nakshatra'))}, "
-                    f"Pada={_fmt(planet.get('pada'))}, 运动={_fmt(planet.get('motion_type'))}, "
-                    f"Dignity={_fmt(planet.get('dignity'))}, 主宰宫位={houses_text}"
+                    f"Pada={_fmt(planet.get('pada'))}, 月宿主神={_fmt(planet.get('nakshatra_deity'))}, "
+                    f"运动={_fmt(planet.get('motion_type'))}, Dignity={_fmt(planet.get('dignity'))}, "
+                    f"主宰宫位={houses_text}, 合相={','.join(str(item) for item in planet.get('conjuncts', [])) or '无'}, "
+                    f"Shadbala={_number(planet.get('shadbala_total'))}/{_number(planet.get('shadbala_min_required'))}"
                 )
             )
 

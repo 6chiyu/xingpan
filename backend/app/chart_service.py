@@ -24,9 +24,21 @@ PLANET_ORDER = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", 
 
 DIVISIONAL_CHART_LABELS = {
     "d1": "本命盘",
+    "d2": "Hora 财富与资源结构",
+    "d3": "Drekkana 执行力与手足主题",
+    "d4": "Chaturthamsa 家宅与根基",
     "d7": "Saptamsa 子女/延续主题",
     "d9": "Navamsa 婚姻与成熟结构",
     "d10": "Dasamsa 事业与社会角色",
+    "d12": "Dvadasamsa 家族与原生脉络",
+    "d16": "Shodasamsa 享受与舒适度",
+    "d20": "Vimsamsa 精神与修行倾向",
+    "d24": "Chaturvimshamsa 学习与知识结构",
+    "d27": "Bhamsha 内在力量与韧性",
+    "d30": "Trimsamsa 隐性缺口与压力主题",
+    "d40": "Khavedamsa 母系与细微福德",
+    "d45": "Akshavedamsa 父系与原生精微",
+    "d60": "Shashtiamsa 深层业力与根底",
 }
 
 NAKSHATRAS = [
@@ -59,6 +71,23 @@ NAKSHATRAS = [
     "Revati",
 ]
 
+ENGLISH_SIGNS = [
+    "Aries",
+    "Taurus",
+    "Gemini",
+    "Cancer",
+    "Leo",
+    "Virgo",
+    "Libra",
+    "Scorpio",
+    "Sagittarius",
+    "Capricorn",
+    "Aquarius",
+    "Pisces",
+]
+
+SIGN_INDEX_BY_NAME = {name: index for index, name in enumerate(ENGLISH_SIGNS)}
+
 
 def calculate_birth_chart(payload: BirthChartRequest) -> dict[str, Any]:
     birth_dt = datetime.combine(payload.birth_date, payload.birth_time)
@@ -86,6 +115,7 @@ def _calculate_with_jyotishganit(payload: BirthChartRequest, birth_dt: datetime)
     panchanga = _extract_panchanga(raw_chart)
     dasha = _extract_dasha(raw_chart)
     divisional_charts = _extract_divisional_charts(raw_chart)
+    ashtakavarga = _extract_ashtakavarga(raw_chart)
     ayanamsa = _extract_ayanamsa(raw_chart)
 
     return {
@@ -98,6 +128,7 @@ def _calculate_with_jyotishganit(payload: BirthChartRequest, birth_dt: datetime)
             "houses": houses,
             "planets": planets,
             "divisional_charts": divisional_charts,
+            "ashtakavarga": ashtakavarga,
             "raw": raw_chart,
         },
         "panchanga": panchanga,
@@ -105,13 +136,20 @@ def _calculate_with_jyotishganit(payload: BirthChartRequest, birth_dt: datetime)
         "meta": {
             "engine": "jyotishganit",
             "ayanamsa": ayanamsa or "True Chitra Paksha",
-            "available_modules": ["D1", "Panchanga", "Vimshottari Dasha", "D9", "D10"],
+            "available_modules": [
+                "D1",
+                "Panchanga",
+                "Vimshottari Dasha",
+                "Ashtakavarga",
+                *[item.get("chart_key", "").upper() for item in divisional_charts if item.get("chart_key")],
+            ],
             "report_scope": [
                 "本命结构",
                 "十二宫位",
                 "九大行星落点",
                 "Panchanga 日历要素",
                 "当前大运节奏",
+                "Ashtakavarga 分值面板",
                 "关系与事业分盘入口",
             ],
         },
@@ -142,6 +180,7 @@ def _calculate_fallback(payload: BirthChartRequest, birth_dt: datetime, reason: 
             "sun_sign": SIGNS[(birth_dt.month - 1) % 12],
             "houses": houses,
             "planets": planets,
+            "ashtakavarga": _fallback_ashtakavarga(),
             "divisional_charts": [
                 {
                     "chart_key": "d9",
@@ -179,12 +218,13 @@ def _calculate_fallback(payload: BirthChartRequest, birth_dt: datetime, reason: 
         "meta": {
             "engine": "fallback",
             "ayanamsa": "demo-only",
-            "available_modules": ["D1", "Panchanga", "D9", "D10"],
+            "available_modules": ["D1", "Panchanga", "D9", "D10", "Ashtakavarga"],
             "report_scope": [
                 "基础命盘结构",
                 "十二宫位框架",
                 "九大行星演示数据",
                 "Panchanga 演示值",
+                "Ashtakavarga 演示值",
             ],
             "warning": "当前环境未启用 jyotishganit，结果仅用于流程验证。",
             "fallback_reason": reason,
@@ -248,8 +288,11 @@ def _extract_houses(raw_chart: dict[str, Any]) -> list[dict[str, Any]]:
                 "house": int(house.get("number", 0)),
                 "sign": house.get("sign", "未识别"),
                 "lord": house.get("lord", "未识别"),
+                "lord_placed_sign": house.get("lordPlacedSign", ""),
+                "lord_placed_house": house.get("lordPlacedHouse"),
                 "nakshatra": house.get("nakshatra", ""),
                 "pada": house.get("pada"),
+                "nakshatra_deity": house.get("nakshatraDeity", ""),
                 "sign_degrees": _safe_number(house.get("signDegrees")),
                 "bhava_bala": _safe_number(house.get("bhavaBala")),
                 "purposes": house.get("purposes", []),
@@ -265,7 +308,7 @@ def _extract_houses(raw_chart: dict[str, Any]) -> list[dict[str, Any]]:
             }
         )
 
-    return normalized
+    return _enrich_house_cusps(normalized)
 
 
 def _extract_planets(raw_chart: dict[str, Any], houses: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -289,10 +332,25 @@ def _extract_planets(raw_chart: dict[str, Any], houses: list[dict[str, Any]]) ->
                     "degrees": _safe_number(occupant.get("signDegrees")),
                     "nakshatra": occupant.get("nakshatra", ""),
                     "pada": occupant.get("pada"),
+                    "nakshatra_deity": occupant.get("nakshatraDeity", ""),
                     "motion_type": occupant.get("motion_type", ""),
                     "dignity": _read_nested(occupant, "dignities.dignity", ""),
                     "lordship_houses": occupant.get("hasLordshipHouses", []),
                     "conjuncts": occupant.get("conjuncts", []),
+                    "aspects_gives": _normalize_aspects(_read_nested(occupant, "aspects.gives", [])),
+                    "aspects_receives": _normalize_aspects(
+                        _read_nested(occupant, "aspects.receives", []),
+                        source_key="from_planet",
+                        target_house_key="from_house",
+                    ),
+                    "shadbala_total": _safe_number(_read_nested(occupant, "shadbala.Shadbala.Total", None)),
+                    "shadbala_rupas": _safe_number(_read_nested(occupant, "shadbala.Shadbala.Rupas", None)),
+                    "shadbala_min_required": _safe_number(
+                        _read_nested(occupant, "shadbala.Shadbala.MinRequired", None)
+                    ),
+                    "shadbala_meets_requirement": _read_nested(
+                        occupant, "shadbala.Shadbala.MeetsRequirement", ""
+                    ),
                 }
 
     for house in houses:
@@ -305,10 +363,17 @@ def _extract_planets(raw_chart: dict[str, Any], houses: list[dict[str, Any]]) ->
                     "degrees": None,
                     "nakshatra": "",
                     "pada": None,
+                    "nakshatra_deity": "",
                     "motion_type": "",
                     "dignity": "",
                     "lordship_houses": [],
                     "conjuncts": [],
+                    "aspects_gives": [],
+                    "aspects_receives": [],
+                    "shadbala_total": None,
+                    "shadbala_rupas": None,
+                    "shadbala_min_required": None,
+                    "shadbala_meets_requirement": "",
                 }
 
     def sort_key(item: dict[str, Any]) -> tuple[int, str]:
@@ -333,12 +398,18 @@ def _extract_panchanga(raw_chart: dict[str, Any]) -> dict[str, Any]:
 
 def _extract_dasha(raw_chart: dict[str, Any]) -> dict[str, Any]:
     current = _read_nested(raw_chart, "dashas.current", None)
+    balance = _read_nested(raw_chart, "dashas.balance", {})
+    upcoming = _read_nested(raw_chart, "dashas.upcoming", {})
+    all_dashas = _read_nested(raw_chart, "dashas.all", {})
     if not isinstance(current, dict):
         return {
             "current": "未识别",
             "mahadasha": None,
             "antardasha": None,
             "pratyantardasha": None,
+            "balance": balance if isinstance(balance, dict) else {},
+            "upcoming": upcoming if isinstance(upcoming, dict) else {},
+            "all": all_dashas if isinstance(all_dashas, dict) else {},
         }
 
     mahadashas = current.get("mahadashas")
@@ -348,6 +419,9 @@ def _extract_dasha(raw_chart: dict[str, Any]) -> dict[str, Any]:
             "mahadasha": None,
             "antardasha": None,
             "pratyantardasha": None,
+            "balance": balance if isinstance(balance, dict) else {},
+            "upcoming": upcoming if isinstance(upcoming, dict) else {},
+            "all": all_dashas if isinstance(all_dashas, dict) else {},
         }
 
     maha_name, maha_payload = next(iter(mahadashas.items()))
@@ -386,6 +460,9 @@ def _extract_dasha(raw_chart: dict[str, Any]) -> dict[str, Any]:
         },
         "antardasha": antardasha,
         "pratyantardasha": pratyantardasha,
+        "balance": balance if isinstance(balance, dict) else {},
+        "upcoming": upcoming if isinstance(upcoming, dict) else {},
+        "all": all_dashas if isinstance(all_dashas, dict) else {},
     }
 
 
@@ -395,7 +472,7 @@ def _extract_divisional_charts(raw_chart: dict[str, Any]) -> list[dict[str, Any]
         return []
 
     normalized: list[dict[str, Any]] = []
-    for chart_key in ["d9", "d10", "d7"]:
+    for chart_key in sorted(divisional.keys(), key=_divisional_sort_key):
         chart = divisional.get(chart_key)
         if not isinstance(chart, dict):
             continue
@@ -416,6 +493,23 @@ def _extract_divisional_charts(raw_chart: dict[str, Any]) -> list[dict[str, Any]
     return normalized
 
 
+def _extract_ashtakavarga(raw_chart: dict[str, Any]) -> dict[str, Any]:
+    source = raw_chart.get("ashtakavarga", {})
+    if not isinstance(source, dict):
+        return {"sav": {}, "bhav": {}}
+
+    bhav = {
+        key: value
+        for key, value in source.items()
+        if key.endswith("Bhav") and isinstance(value, dict)
+    }
+    sav = source.get("sav", {})
+    return {
+        "sav": sav if isinstance(sav, dict) else {},
+        "bhav": bhav,
+    }
+
+
 def _extract_ayanamsa(raw_chart: dict[str, Any]) -> str:
     name = _read_nested(raw_chart, "ayanamsa.name", "")
     value = _read_nested(raw_chart, "ayanamsa.value", None)
@@ -434,6 +528,12 @@ def _divisional_focus(chart_key: str) -> str:
     return "用于补充更细分的人生主题。"
 
 
+def _divisional_sort_key(chart_key: str) -> tuple[int, str]:
+    if chart_key.startswith("d") and chart_key[1:].isdigit():
+        return (int(chart_key[1:]), chart_key)
+    return (999, chart_key)
+
+
 def _fallback_houses(lagna_index: int) -> list[dict[str, Any]]:
     houses: list[dict[str, Any]] = []
     for offset in range(12):
@@ -443,8 +543,13 @@ def _fallback_houses(lagna_index: int) -> list[dict[str, Any]]:
                 "house": offset + 1,
                 "sign": sign,
                 "lord": PLANET_ORDER[offset % 7],
+                "lord_placed_sign": "",
+                "lord_placed_house": None,
                 "nakshatra": NAKSHATRAS[(lagna_index * 2 + offset) % len(NAKSHATRAS)],
                 "pada": (offset % 4) + 1,
+                "nakshatra_deity": _nakshatra_deity_from_name(
+                    NAKSHATRAS[(lagna_index * 2 + offset) % len(NAKSHATRAS)]
+                ),
                 "sign_degrees": round(((offset + 1) * 2.75) % 30, 2),
                 "bhava_bala": round(320 + offset * 18.5, 3),
                 "purposes": _house_purposes(offset + 1),
@@ -452,6 +557,61 @@ def _fallback_houses(lagna_index: int) -> list[dict[str, Any]]:
                 "aspects_received": [],
             }
         )
+    return houses
+
+
+def _fallback_ashtakavarga() -> dict[str, Any]:
+    sav = {
+        sign: 24 + (index % 6) * 2
+        for index, sign in enumerate(ENGLISH_SIGNS)
+    }
+    bhav = {
+        key: {sign: 2 + ((index + offset) % 5) for offset, sign in enumerate(ENGLISH_SIGNS)}
+        for index, key in enumerate(
+            ["sunBhav", "moonBhav", "marsBhav", "mercuryBhav", "jupiterBhav", "venusBhav", "saturnBhav"]
+        )
+    }
+    return {"sav": sav, "bhav": bhav}
+
+
+def _enrich_house_cusps(houses: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    anchor_house = next(
+        (
+            house
+            for house in houses
+            if isinstance(house.get("sign_degrees"), (int, float))
+            and isinstance(house.get("house"), int)
+        ),
+        None,
+    )
+    if anchor_house is None:
+        return houses
+
+    anchor_degrees = _safe_number(anchor_house.get("sign_degrees"))
+    anchor_house_number = anchor_house.get("house")
+    if anchor_degrees is None or not isinstance(anchor_house_number, int):
+        return houses
+
+    for house in houses:
+        house_number = house.get("house")
+        sign_name = house.get("sign")
+        if not isinstance(house_number, int) or not isinstance(sign_name, str):
+            continue
+
+        if house.get("sign_degrees") is None:
+            house["sign_degrees"] = anchor_degrees
+
+        zodiac_longitude = _house_zodiac_longitude(sign_name, house.get("sign_degrees"))
+        if zodiac_longitude is None:
+            continue
+
+        if not house.get("nakshatra"):
+            house["nakshatra"] = _nakshatra_from_longitude(zodiac_longitude)
+        if house.get("pada") is None:
+            house["pada"] = _pada_from_longitude(zodiac_longitude)
+        if not house.get("nakshatra_deity"):
+            house["nakshatra_deity"] = _nakshatra_deity_from_name(house.get("nakshatra"))
+
     return houses
 
 
@@ -480,10 +640,19 @@ def _fallback_planets(lagna_index: int, moon_index: int, birth_dt: datetime) -> 
                 "degrees": round(((seed + index * 17) % 300) / 10, 2),
                 "nakshatra": NAKSHATRAS[(seed + index) % len(NAKSHATRAS)],
                 "pada": (index % 4) + 1,
+                "nakshatra_deity": _nakshatra_deity_from_name(
+                    NAKSHATRAS[(seed + index) % len(NAKSHATRAS)]
+                ),
                 "motion_type": "retrograde" if planet_name in {"Saturn", "Rahu", "Ketu"} else "direct",
                 "dignity": "demo",
                 "lordship_houses": [house],
                 "conjuncts": [],
+                "aspects_gives": [],
+                "aspects_receives": [],
+                "shadbala_total": None,
+                "shadbala_rupas": None,
+                "shadbala_min_required": None,
+                "shadbala_meets_requirement": "",
             }
         )
 
@@ -568,3 +737,82 @@ def _safe_number(value: Any) -> float | None:
         return round(float(value), 3)
     except (TypeError, ValueError):
         return None
+
+
+def _house_zodiac_longitude(sign_name: str, sign_degrees: Any) -> float | None:
+    sign_index = SIGN_INDEX_BY_NAME.get(sign_name)
+    degree_value = _safe_number(sign_degrees)
+    if sign_index is None or degree_value is None:
+        return None
+    return sign_index * 30 + degree_value
+
+
+def _nakshatra_from_longitude(zodiac_longitude: float) -> str:
+    normalized = zodiac_longitude % 360
+    nakshatra_span = 360 / 27
+    nakshatra_index = int(normalized / nakshatra_span) % len(NAKSHATRAS)
+    return NAKSHATRAS[nakshatra_index]
+
+
+def _pada_from_longitude(zodiac_longitude: float) -> int:
+    normalized = zodiac_longitude % 360
+    pada_span = (360 / 27) / 4
+    return int((normalized % (360 / 27)) / pada_span) + 1
+
+
+def _nakshatra_deity_from_name(nakshatra_name: Any) -> str:
+    if not isinstance(nakshatra_name, str):
+        return ""
+
+    mapping = {
+        "Ashwini": "Ashvins",
+        "Bharani": "Yama",
+        "Krittika": "Agni",
+        "Rohini": "Brahma",
+        "Mrigashira": "Soma",
+        "Ardra": "Rudra",
+        "Punarvasu": "Aditi",
+        "Pushya": "Brihaspati",
+        "Ashlesha": "Nagas",
+        "Magha": "Pitris",
+        "Purva Phalguni": "Bhaga",
+        "Uttara Phalguni": "Aryaman",
+        "Hasta": "Surya",
+        "Chitra": "Tvashtar",
+        "Swati": "Vayu",
+        "Vishakha": "Indra-Agni",
+        "Anuradha": "Mitra",
+        "Jyeshtha": "Indra",
+        "Mula": "Nirriti",
+        "Purva Ashadha": "Apah",
+        "Uttara Ashadha": "Vishvadevas",
+        "Shravana": "Vishnu",
+        "Dhanishta": "Vasus",
+        "Shatabhisha": "Varuna",
+        "Purva Bhadrapada": "Aja Ekapada",
+        "Uttara Bhadrapada": "Ahirbudhnya",
+        "Revati": "Pushan",
+    }
+    return mapping.get(nakshatra_name, "")
+
+
+def _normalize_aspects(
+    aspects: Any,
+    source_key: str = "to_planet",
+    target_house_key: str = "to_house",
+) -> list[dict[str, Any]]:
+    if not isinstance(aspects, list):
+        return []
+
+    normalized: list[dict[str, Any]] = []
+    for aspect in aspects:
+        if not isinstance(aspect, dict):
+            continue
+        normalized.append(
+            {
+                "planet": aspect.get(source_key, ""),
+                "house": aspect.get(target_house_key),
+                "type": aspect.get("aspect_type", ""),
+            }
+        )
+    return normalized
